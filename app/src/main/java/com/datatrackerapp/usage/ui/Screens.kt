@@ -704,6 +704,8 @@ fun LiveScreen() {
     var totalUp by remember { mutableLongStateOf(0L) }
     var queryMs by remember { mutableLongStateOf(0L) }
 
+    var staleSecs by remember { mutableLongStateOf(0L) }
+
     LaunchedEffect(Unit) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val collector = UsageCollector(ctx)
@@ -714,53 +716,73 @@ fun LiveScreen() {
             val names = HashMap<String, String>()
             val session = HashMap<String, Long>()
             val lastNet = HashMap<String, String>()
-            val emaDown = HashMap<String, Double>()
-            val emaUp = HashMap<String, Double>()
+            val rate = HashMap<String, Pair<Double, Double>>()
+            val changedAt = HashMap<String, Long>()
             var prev = collector.snapshot(start)
-            var prevAt = System.nanoTime()
+            var changeAt = System.nanoTime()
+            var lastTick = changeAt
+            var lastRx = TrafficStats.getTotalRxBytes()
+            var lastTx = TrafficStats.getTotalTxBytes()
             while (true) {
                 delay(1_000)
                 val t0 = System.nanoTime()
+                // Real-time totals come straight from the kernel counters, so they never lag.
+                val rx = TrafficStats.getTotalRxBytes()
+                val tx = TrafficStats.getTotalTxBytes()
+                val dt = ((t0 - lastTick) / 1_000_000_000.0).coerceAtLeast(0.5)
+                if (rx >= 0 && lastRx >= 0) totalDown = ((rx - lastRx) / dt).toLong().coerceAtLeast(0L)
+                if (tx >= 0 && lastTx >= 0) totalUp = ((tx - lastTx) / dt).toLong().coerceAtLeast(0L)
+                lastRx = rx
+                lastTx = tx
+                lastTick = t0
+
                 val cur = collector.snapshot(start)
                 val now = System.nanoTime()
                 queryMs = (now - t0) / 1_000_000L
-                val secs = ((now - prevAt) / 1_000_000_000.0).coerceAtLeast(0.5)
-                val list = mutableListOf<LiveRow>()
-                var td = 0L
-                var tu = 0L
+
+                // Android only publishes per-app numbers every so often (more often on busy
+                // connections), so most ticks show no change. Apps are only re-rated when it does.
+                val fresh = HashMap<String, LongArray>()
                 for ((pkg, c) in cur) {
                     val p = prev[pkg] ?: LongArray(4)
                     val dRx = ((c[0] - p[0]) + (c[2] - p[2])).coerceAtLeast(0L)
                     val dTx = ((c[1] - p[1]) + (c[3] - p[3])).coerceAtLeast(0L)
+                    if (dRx + dTx <= 0L) continue
                     val dWifi = ((c[0] - p[0]) + (c[1] - p[1])).coerceAtLeast(0L)
                     val dMob = ((c[2] - p[2]) + (c[3] - p[3])).coerceAtLeast(0L)
-                    if (dWifi + dMob > 0) lastNet[pkg] = if (dWifi >= dMob) "Wi-Fi" else "Mobile"
-                    val total = (session[pkg] ?: 0L) + dRx + dTx
-                    session[pkg] = total
-                    td += dRx
-                    tu += dTx
-                    // light smoothing so the numbers don't jump around
-                    val sd = 0.5 * (dRx / secs) + 0.5 * (emaDown[pkg] ?: (dRx / secs))
-                    val su = 0.5 * (dTx / secs) + 0.5 * (emaUp[pkg] ?: (dTx / secs))
-                    emaDown[pkg] = sd
-                    emaUp[pkg] = su
-                    if (total > 0L) {
-                        val name = names.getOrPut(pkg) { appLabel(pm, pkg) }
-                        list += LiveRow(
-                            pkg, name,
-                            if (sd < 1000.0) 0L else sd.toLong(),
-                            if (su < 1000.0) 0L else su.toLong(),
-                            total, lastNet[pkg] ?: "",
-                        )
+                    lastNet[pkg] = if (dWifi >= dMob) "Wi-Fi" else "Mobile"
+                    fresh[pkg] = longArrayOf(dRx, dTx)
+                }
+                if (fresh.isNotEmpty()) {
+                    val secs = ((now - changeAt) / 1_000_000_000.0).coerceIn(1.0, 1800.0)
+                    rate.clear()
+                    val stamp = System.currentTimeMillis()
+                    for ((pkg, d) in fresh) {
+                        session[pkg] = (session[pkg] ?: 0L) + d[0] + d[1]
+                        rate[pkg] = Pair(d[0] / secs, d[1] / secs)
+                        changedAt[pkg] = stamp
                     }
+                    prev = cur
+                    changeAt = now
+                }
+                staleSecs = (now - changeAt) / 1_000_000_000L
+
+                val list = session.map { (pkg, total) ->
+                    val r = rate[pkg]
+                    val d = r?.first ?: 0.0
+                    val u = r?.second ?: 0.0
+                    LiveRow(
+                        pkg, names.getOrPut(pkg) { appLabel(pm, pkg) },
+                        if (d < 1000.0) 0L else d.toLong(),
+                        if (u < 1000.0) 0L else u.toLong(),
+                        total, lastNet[pkg] ?: "",
+                    )
                 }
                 rows = list.sortedWith(
-                    compareByDescending<LiveRow> { it.down + it.up }.thenByDescending { it.session }
+                    compareByDescending<LiveRow> { it.down + it.up }
+                        .thenByDescending { changedAt[it.pkg] ?: 0L }
+                        .thenByDescending { it.session }
                 ).take(15)
-                totalDown = (td / secs).toLong()
-                totalUp = (tu / secs).toLong()
-                prev = cur
-                prevAt = now
             }
         }
     }
@@ -782,7 +804,8 @@ fun LiveScreen() {
             if (rows.isEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Waiting for traffic. Use an app or start a download and it will show up here.",
+                    "Nothing reported yet. Android updates per-app numbers every little while, so a quiet " +
+                        "app can take a minute or two to appear.",
                     color = Muted, fontSize = 13.sp,
                 )
             }
@@ -812,8 +835,8 @@ fun LiveScreen() {
             }
         }
         Text(
-            "Measured from Android's usage stats, so it can lag a little. " +
-                "Stats refresh took $queryMs ms.",
+            "Speed at the top is real-time. App rows come from Android's usage stats, which are " +
+                "published in batches (last update ${staleSecs}s ago), so an app can show up a little late.",
             color = Muted, fontSize = 12.sp,
         )
     }
