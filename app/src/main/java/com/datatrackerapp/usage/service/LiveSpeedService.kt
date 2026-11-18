@@ -112,8 +112,8 @@ class LiveSpeedService : Service() {
     private fun speedIcon(bytesPerSec: Long): Icon {
         val v = bytesPerSec.toDouble()
         val (num, unit) = when {
-            v >= 1e6 -> (if (v >= 1e7) String.format(Locale.US, "%.0f", v / 1e6) else String.format(Locale.US, "%.1f", v / 1e6)) to "MB"
-            v >= 1e3 -> String.format(Locale.US, "%.0f", v / 1e3) to "KB"
+            v >= 1048576.0 -> (if (v >= 10485760.0) String.format(Locale.US, "%.0f", v / 1048576.0) else String.format(Locale.US, "%.1f", v / 1048576.0)) to "MB"
+            v >= 1024.0 -> String.format(Locale.US, "%.0f", v / 1024.0) to "KB"
             else -> "0" to "KB"
         }
         val size = 96

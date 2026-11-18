@@ -486,7 +486,7 @@ fun TodayScreen(vm: TrackerViewModel) {
         if (vm.capGb > 0) {
             val monthStart = cycleStart(today, vm.cycleDay).toEpochDay()
             val monthMobile = rows.filter { it.network == NET_MOBILE && it.day >= monthStart }.sumOf { it.rx + it.tx }
-            val cap = vm.capGb * 1_000_000_000L
+            val cap = vm.capGb * 1_073_741_824L
             Panel {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Mobile alert level", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -773,8 +773,8 @@ fun LiveScreen() {
                     val u = r?.second ?: 0.0
                     LiveRow(
                         pkg, names.getOrPut(pkg) { appLabel(pm, pkg) },
-                        if (d < 1000.0) 0L else d.toLong(),
-                        if (u < 1000.0) 0L else u.toLong(),
+                        if (d < 1024.0) 0L else d.toLong(),
+                        if (u < 1024.0) 0L else u.toLong(),
                         total, lastNet[pkg] ?: "",
                     )
                 }

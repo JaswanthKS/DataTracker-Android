@@ -11,14 +11,19 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-/** Decimal units, matching what Android's own data usage screen shows. */
+const val UNIT_KB = 1024.0
+const val UNIT_MB = 1024.0 * 1024.0
+const val UNIT_GB = 1024.0 * 1024.0 * 1024.0
+const val UNIT_TB = 1024.0 * 1024.0 * 1024.0 * 1024.0
+
+/** Binary units (1 GB = 1024 MB), matching what Android's own data usage screen shows. */
 fun fmtBytes(b: Long): String {
     val v = b.toDouble()
     return when {
-        v >= 1e12 -> String.format(Locale.US, "%.2f TB", v / 1e12)
-        v >= 1e9 -> String.format(Locale.US, "%.2f GB", v / 1e9)
-        v >= 1e6 -> String.format(Locale.US, "%.1f MB", v / 1e6)
-        v >= 1e3 -> String.format(Locale.US, "%.0f KB", v / 1e3)
+        v >= UNIT_TB -> String.format(Locale.US, "%.2f TB", v / UNIT_TB)
+        v >= UNIT_GB -> String.format(Locale.US, "%.2f GB", v / UNIT_GB)
+        v >= UNIT_MB -> String.format(Locale.US, "%.1f MB", v / UNIT_MB)
+        v >= UNIT_KB -> String.format(Locale.US, "%.0f KB", v / UNIT_KB)
         else -> "$b B"
     }
 }
@@ -26,8 +31,8 @@ fun fmtBytes(b: Long): String {
 fun fmtSpeed(bytesPerSec: Long): String {
     val v = bytesPerSec.toDouble()
     return when {
-        v >= 1e6 -> String.format(Locale.US, "%.1f MB/s", v / 1e6)
-        v >= 1e3 -> String.format(Locale.US, "%.0f KB/s", v / 1e3)
+        v >= UNIT_MB -> String.format(Locale.US, "%.1f MB/s", v / UNIT_MB)
+        v >= UNIT_KB -> String.format(Locale.US, "%.0f KB/s", v / UNIT_KB)
         else -> "$bytesPerSec B/s"
     }
 }

@@ -26,8 +26,8 @@ object Alerts {
     private const val CHANNEL = "usage_alerts"
     private const val MIN_HISTORY_DAYS = 7L
     private const val BASELINE_DAYS = 14L
-    private const val MOBILE_FLOOR = 200_000_000L
-    private const val WIFI_FLOOR = 1_000_000_000L
+    private const val MOBILE_FLOOR = 209_715_200L
+    private const val WIFI_FLOOR = 1_073_741_824L
     private const val FACTOR = 3.0
     private const val MAX_PER_CHECK = 3
 
