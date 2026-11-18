@@ -14,12 +14,12 @@ val keyProps = Properties().apply { if (keyPropsFile.exists()) keyPropsFile.inpu
 
 android {
     namespace = "com.datatrackerapp.usage"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.datatrackerapp.usage"
         minSdk = 31
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
     }
