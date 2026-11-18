@@ -1,0 +1,52 @@
+package com.datatrackerapp.usage.data
+
+import android.content.Context
+
+/** Tiny settings store. Everything stays on the device. */
+object Prefs {
+    private fun sp(c: Context) = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+
+    fun liveOn(c: Context) = sp(c).getBoolean("live", false)
+    fun setLiveOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("live", v).apply()
+
+    fun capGb(c: Context) = sp(c).getInt("cap_gb", 0)
+    fun setCapGb(c: Context, v: Int) = sp(c).edit().putInt("cap_gb", v).apply()
+
+    fun mondayStart(c: Context) = sp(c).getBoolean("monday", true)
+    fun setMondayStart(c: Context, v: Boolean) = sp(c).edit().putBoolean("monday", v).apply()
+
+    fun cycleDay(c: Context) = sp(c).getInt("cycle_day", 1)
+    fun setCycleDay(c: Context, v: Int) = sp(c).edit().putInt("cycle_day", v).apply()
+
+    fun alertsOn(c: Context) = sp(c).getBoolean("alerts_on", false)
+    fun setAlertsOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("alerts_on", v).apply()
+    fun alertWifi(c: Context) = sp(c).getBoolean("alert_wifi", false)
+    fun setAlertWifi(c: Context, v: Boolean) = sp(c).edit().putBoolean("alert_wifi", v).apply()
+
+    /** Remembers which app/network already got an alert today. Returns false if it was already alerted. */
+    fun markAlerted(c: Context, day: Long, key: String): Boolean {
+        val p = sp(c)
+        val keys = if (p.getLong("alert_day", -1L) == day) {
+            (p.getStringSet("alert_keys", emptySet()) ?: emptySet()).toMutableSet()
+        } else mutableSetOf()
+        if (!keys.add(key)) return false
+        p.edit().putLong("alert_day", day).putStringSet("alert_keys", keys).apply()
+        return true
+    }
+
+    fun backupFolder(c: Context): String? = sp(c).getString("backup_folder", null)
+    fun backupFolderName(c: Context): String = sp(c).getString("backup_folder_name", "") ?: ""
+    fun setBackupFolder(c: Context, uri: String?, name: String) =
+        sp(c).edit().putString("backup_folder", uri).putString("backup_folder_name", name).apply()
+
+    fun backupLastMs(c: Context) = sp(c).getLong("backup_last", 0L)
+    fun backupMsg(c: Context): String = sp(c).getString("backup_msg", "") ?: ""
+    fun setBackupResult(c: Context, ms: Long, msg: String) =
+        sp(c).edit().putLong("backup_last", ms).putString("backup_msg", msg).apply()
+
+    fun lastSyncDay(c: Context) = sp(c).getLong("last_sync_day", -1L)
+    fun setLastSyncDay(c: Context, v: Long) = sp(c).edit().putLong("last_sync_day", v).apply()
+
+    fun hourlyDone(c: Context) = sp(c).getBoolean("hourly_v1", false)
+    fun setHourlyDone(c: Context) = sp(c).edit().putBoolean("hourly_v1", true).apply()
+}
