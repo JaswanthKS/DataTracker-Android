@@ -33,6 +33,31 @@ object UsageAccess {
     }
 }
 
+/**
+ * Splits a bucket's bytes across the clock hours it covers, in proportion to the time in each.
+ * A bucket inside one hour goes to that hour whole; the last hour takes any rounding remainder.
+ */
+internal fun spreadOverHours(startMs: Long, endMs: Long, rx: Long, tx: Long, put: (Long, Long, Long) -> Unit) {
+    val hour = 3_600_000L
+    val first = startMs / hour
+    val last = if (endMs > startMs) (endMs - 1) / hour else first
+    if (last <= first) { put(first, rx, tx); return }
+    val span = (endMs - startMs).toDouble()
+    var usedRx = 0L
+    var usedTx = 0L
+    for (hr in first..last) {
+        if (hr == last) { put(hr, rx - usedRx, tx - usedTx); break }
+        val from = maxOf(startMs, hr * hour)
+        val to = minOf(endMs, (hr + 1) * hour)
+        val share = (to - from) / span
+        val r = (rx * share).toLong()
+        val t = (tx * share).toLong()
+        usedRx += r
+        usedTx += t
+        put(hr, r, t)
+    }
+}
+
 class DayData(val daily: List<DailyUsage>, val hourly: List<HourlyUsage>)
 
 /** Reads one calendar day of Wi-Fi and mobile usage from Android's NetworkStatsManager. */
@@ -55,21 +80,15 @@ class UsageCollector(private val ctx: Context) {
             val perHour = HashMap<Pair<Long, String>, LongArray>()
             try {
                 // subscriberId = null: all mobile subscriptions on Android 12+.
+                // Daily totals come from the summary query (one bucket per app for the whole day).
                 val stats = nsm.querySummary(type, null, start, end)
                 val bucket = NetworkStats.Bucket()
                 try {
                     while (stats.hasNextBucket()) {
                         stats.getNextBucket(bucket)
-                        val pkg = pkgForUid(bucket.uid)
-                        val a = perPkg.getOrPut(pkg) { LongArray(2) }
+                        val a = perPkg.getOrPut(pkgForUid(bucket.uid)) { LongArray(2) }
                         a[0] += bucket.rxBytes
                         a[1] += bucket.txBytes
-                        val hr = bucket.startTimeStamp / 3_600_000L
-                        if (hr >= startHour && hr < endHour) {
-                            val h = perHour.getOrPut(hr to pkg) { LongArray(2) }
-                            h[0] += bucket.rxBytes
-                            h[1] += bucket.txBytes
-                        }
                     }
                 } finally {
                     stats.close()
@@ -78,6 +97,29 @@ class UsageCollector(private val ctx: Context) {
                 continue // usage access not granted yet
             } catch (_: Exception) {
                 continue
+            }
+            try {
+                // A summary query squashes the whole range into one bucket, so it can't be used for
+                // hours. The detail query keeps Android's own time buckets (often 1 to 2 hours long).
+                val details = nsm.queryDetails(type, null, start, end)
+                val bucket = NetworkStats.Bucket()
+                try {
+                    while (details.hasNextBucket()) {
+                        details.getNextBucket(bucket)
+                        val pkg = pkgForUid(bucket.uid)
+                        spreadOverHours(bucket.startTimeStamp, minOf(bucket.endTimeStamp, System.currentTimeMillis()), bucket.rxBytes, bucket.txBytes) { hr, r, t ->
+                            if (hr >= startHour && hr < endHour) {
+                                val h = perHour.getOrPut(hr to pkg) { LongArray(2) }
+                                h[0] += r
+                                h[1] += t
+                            }
+                        }
+                    }
+                } finally {
+                    details.close()
+                }
+            } catch (_: Exception) {
+                // no hourly detail available for this network: the daily totals still stand
             }
             var rx = 0L
             var tx = 0L

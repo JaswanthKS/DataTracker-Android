@@ -47,6 +47,6 @@ object Prefs {
     fun lastSyncDay(c: Context) = sp(c).getLong("last_sync_day", -1L)
     fun setLastSyncDay(c: Context, v: Long) = sp(c).edit().putLong("last_sync_day", v).apply()
 
-    fun hourlyDone(c: Context) = sp(c).getBoolean("hourly_v1", false)
-    fun setHourlyDone(c: Context) = sp(c).edit().putBoolean("hourly_v1", true).apply()
+    fun hourlyDone(c: Context) = sp(c).getBoolean("hourly_v2", false)
+    fun setHourlyDone(c: Context) = sp(c).edit().putBoolean("hourly_v2", true).apply()
 }
