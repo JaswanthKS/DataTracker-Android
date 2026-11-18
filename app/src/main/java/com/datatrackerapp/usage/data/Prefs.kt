@@ -49,4 +49,17 @@ object Prefs {
 
     fun hourlyDone(c: Context) = sp(c).getBoolean("hourly_v2", false)
     fun setHourlyDone(c: Context) = sp(c).edit().putBoolean("hourly_v2", true).apply()
+
+    // Hourly recorder state. Everything stays on the device.
+    fun ownSince(c: Context) = sp(c).getLong("own_since", -1L)
+    fun setOwnSince(c: Context, v: Long) = sp(c).edit().putLong("own_since", v).apply()
+    fun tickMs(c: Context) = sp(c).getLong("tick_ms", -1L)
+    fun tickCounters(c: Context): LongArray =
+        longArrayOf(sp(c).getLong("tick_tr", -1L), sp(c).getLong("tick_tt", -1L), sp(c).getLong("tick_mr", -1L), sp(c).getLong("tick_mt", -1L))
+    fun tickDay(c: Context) = sp(c).getLong("tick_day", -1L)
+    fun tickApps(c: Context): String = sp(c).getString("tick_apps", "") ?: ""
+    fun saveTick(c: Context, ms: Long, counters: LongArray, day: Long, apps: String) = sp(c).edit()
+        .putLong("tick_ms", ms).putLong("tick_tr", counters[0]).putLong("tick_tt", counters[1])
+        .putLong("tick_mr", counters[2]).putLong("tick_mt", counters[3])
+        .putLong("tick_day", day).putString("tick_apps", apps).apply()
 }

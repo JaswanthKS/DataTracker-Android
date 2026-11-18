@@ -235,13 +235,18 @@ object Sync {
             if (data.daily.isEmpty()) continue
             val writeDaily = firstRun || i < gap
             val (sh, eh) = dayHourRange(date)
+            // Hours recorded by our own hourly reader are exact, so the coarser Android buckets
+            // only fill hours before that reader started.
+            val own = Prefs.ownSince(ctx)
+            val hourly = if (own < 0) data.hourly else data.hourly.filter { it.hour < own }
+            val delTo = if (own < 0) eh else minOf(eh, own)
             db.withTransaction {
                 if (writeDaily) {
                     dao.deleteDay(date.toEpochDay())
                     dao.upsert(data.daily)
                 }
-                dao.deleteHours(sh, eh)
-                dao.upsertHours(data.hourly)
+                dao.deleteHours(sh, delTo)
+                dao.upsertHours(hourly)
             }
         }
         if (needHourly) Prefs.setHourlyDone(ctx)

@@ -52,6 +52,9 @@ interface UsageDao {
     @Query("DELETE FROM daily_usage WHERE day = :day")
     suspend fun deleteDay(day: Long)
 
+    @Query("SELECT * FROM hourly_usage WHERE hour >= :from AND hour <= :to")
+    suspend fun hourRows(from: Long, to: Long): List<HourlyUsage>
+
     @Query("DELETE FROM hourly_usage WHERE hour >= :from AND hour < :to")
     suspend fun deleteHours(from: Long, to: Long)
 
