@@ -18,6 +18,33 @@ object Prefs {
     fun cycleDay(c: Context) = sp(c).getInt("cycle_day", 1)
     fun setCycleDay(c: Context, v: Int) = sp(c).edit().putInt("cycle_day", v).apply()
 
+    fun amoled(c: Context) = sp(c).getBoolean("amoled", false)
+    fun setAmoled(c: Context, v: Boolean) = sp(c).edit().putBoolean("amoled", v).apply()
+    fun accent(c: Context) = sp(c).getInt("accent", 0)
+    fun setAccent(c: Context, v: Int) = sp(c).edit().putInt("accent", v).apply()
+
+    /** Monthly mobile-data limit for one app, in bytes. 0 = no limit. */
+    fun appLimit(c: Context, pkg: String) = sp(c).getLong("limit_$pkg", 0L)
+    fun setAppLimit(c: Context, pkg: String, bytes: Long) {
+        // Changing a limit starts the 80% / 100% warnings over for that app.
+        val e = sp(c).edit().remove("limit_seen_$pkg")
+        if (bytes <= 0L) e.remove("limit_$pkg") else e.putLong("limit_$pkg", bytes)
+        e.apply()
+    }
+    /** Every app that has a limit, with its limit in bytes. */
+    fun appLimits(c: Context): Map<String, Long> = sp(c).all
+        .filter { it.key.startsWith("limit_") && !it.key.startsWith("limit_seen_") && it.value is Long }
+        .mapKeys { it.key.removePrefix("limit_") }
+        .mapValues { it.value as Long }
+    /** Highest warning already sent for this app in the billing cycle that starts on [cycleStart]: 0, 80 or 100. */
+    fun limitLevelSent(c: Context, pkg: String, cycleStart: Long): Int {
+        val v = sp(c).getString("limit_seen_$pkg", null) ?: return 0
+        val parts = v.split(":")
+        return if (parts.size == 2 && parts[0].toLongOrNull() == cycleStart) parts[1].toIntOrNull() ?: 0 else 0
+    }
+    fun setLimitLevelSent(c: Context, pkg: String, cycleStart: Long, level: Int) =
+        sp(c).edit().putString("limit_seen_$pkg", "$cycleStart:$level").apply()
+
     fun alertsOn(c: Context) = sp(c).getBoolean("alerts_on", false)
     fun setAlertsOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("alerts_on", v).apply()
     fun alertWifi(c: Context) = sp(c).getBoolean("alert_wifi", false)

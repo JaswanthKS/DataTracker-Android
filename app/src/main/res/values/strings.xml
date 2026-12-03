@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Data Tracker</string>
+    <string name="widget_today_label">Today</string>
+    <string name="widget_description">Today and this billing cycle at a glance</string>
 </resources>

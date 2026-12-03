@@ -11,10 +11,12 @@ import com.datatrackerapp.usage.data.Prefs
 import com.datatrackerapp.usage.service.LiveSpeedService
 import com.datatrackerapp.usage.ui.TrackerApp
 import com.datatrackerapp.usage.ui.TrackerTheme
+import com.datatrackerapp.usage.ui.applyTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyTheme(Prefs.amoled(this), Prefs.accent(this))
         enableEdgeToEdge()
         // Restart the live notification if the user left it on.
         val notifOk = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(

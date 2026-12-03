@@ -56,6 +56,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.datatrackerapp.usage.data.AppTotal
+import com.datatrackerapp.usage.data.GB
 import com.datatrackerapp.usage.data.DayTotal
 import com.datatrackerapp.usage.data.HourTotal
 import com.datatrackerapp.usage.data.dayHourRange
@@ -668,6 +669,45 @@ private fun AppDetail(vm: TrackerViewModel, pkg: String, weekStart: DayOfWeek, o
     ScreenColumn {
         TextButton(onClick = onBack) { Text("‹ Back to apps", color = WifiColor) }
         Title(name, pkg)
+        val cycleFrom = cycleStart(LocalDate.now(), vm.cycleDay).toEpochDay()
+        val cycleMobile = rows.filter { it.network == NET_MOBILE && it.day >= cycleFrom }.sumOf { it.rx + it.tx }
+        var limitGb by remember(pkg) { mutableIntStateOf(vm.appLimitGb(pkg)) }
+        val limitNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        fun changeLimit(v: Int) {
+            limitGb = v.coerceIn(0, 500)
+            vm.setAppLimitGb(pkg, limitGb)
+            if (limitGb > 0 && Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) limitNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        Panel {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Monthly mobile data limit", color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { changeLimit(limitGb - 1) }) { Text("−") }
+                Text(if (limitGb == 0) "Off" else "$limitGb GB", color = TextMain, modifier = Modifier.padding(horizontal = 10.dp))
+                OutlinedButton(onClick = { changeLimit(limitGb + 1) }) { Text("+") }
+            }
+            if (limitGb > 0) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { (cycleMobile.toFloat() / (limitGb * GB).toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    color = if (cycleMobile >= limitGb * GB) MobileColor else WifiColor,
+                    trackColor = Panel2,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text("${fmtBytes(cycleMobile)} used this billing cycle", color = Muted, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "You get a notification at 80% and again at 100% of the limit. Counts mobile data only.",
+                color = Muted, fontSize = 12.sp,
+            )
+        }
         PeriodSelector(period) { period = it }
         Panel {
             Text("Shown in chart", color = Muted, fontSize = 13.sp)
@@ -923,6 +963,29 @@ fun SettingsScreen(vm: TrackerViewModel) {
                 OutlinedButton(onClick = { vm.updateCycleDay(vm.cycleDay + 1) }) { Text("+") }
             }
             Text("Leave at 1 to use normal calendar months.", color = Muted, fontSize = 12.sp)
+        }
+        Panel {
+            Text("Appearance", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            ToggleRow("Pure black background (AMOLED)", vm.amoled) { vm.setAmoled(it) }
+            Spacer(Modifier.height(4.dp))
+            Text("Accent color", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AccentNames.forEachIndexed { i, label ->
+                    FilterChip(
+                        selected = vm.accent == i,
+                        onClick = { vm.setAccent(i) },
+                        label = { Text(label) },
+                        leadingIcon = { Box(Modifier.size(10.dp).background(accentColor(i), CircleShape)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Panel2,
+                            selectedLabelColor = TextMain,
+                            containerColor = Panel1,
+                            labelColor = Muted,
+                        ),
+                    )
+                }
+            }
         }
         Panel {
             Text("Backup", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)

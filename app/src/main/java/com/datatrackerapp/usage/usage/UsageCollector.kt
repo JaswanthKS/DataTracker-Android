@@ -214,6 +214,8 @@ object Sync {
         try {
             runLocked(ctx)
             try { com.datatrackerapp.usage.data.Alerts.check(ctx) } catch (_: Exception) {}
+            try { com.datatrackerapp.usage.data.AppLimits.check(ctx) } catch (_: Exception) {}
+            try { com.datatrackerapp.usage.widget.UsageWidget.update(ctx) } catch (_: Exception) {}
         } finally { lock.unlock() }
     }
 

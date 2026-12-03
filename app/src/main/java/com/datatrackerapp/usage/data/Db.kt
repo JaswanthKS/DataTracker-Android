@@ -94,6 +94,13 @@ interface UsageDao {
     )
     suspend fun appsBetweenOnce(from: Long, to: Long): List<AppTotal>
 
+    /** Device total per network between two epoch days (inclusive), as one row per network. */
+    @Query(
+        "SELECT '*' AS pkg, network, SUM(rx) AS rx, SUM(tx) AS tx FROM daily_usage " +
+            "WHERE pkg = '*' AND day BETWEEN :from AND :to GROUP BY network"
+    )
+    suspend fun totalsBetweenOnce(from: Long, to: Long): List<AppTotal>
+
     @Query("SELECT * FROM daily_usage ORDER BY day, network, pkg")
     suspend fun all(): List<DailyUsage>
 
