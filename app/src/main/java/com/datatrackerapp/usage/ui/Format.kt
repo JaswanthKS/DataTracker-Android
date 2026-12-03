@@ -2,12 +2,14 @@ package com.datatrackerapp.usage.ui
 
 import com.datatrackerapp.usage.data.DayTotal
 import com.datatrackerapp.usage.data.HourTotal
+import com.datatrackerapp.usage.data.NET_MOBILE
 import com.datatrackerapp.usage.data.NET_WIFI
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
@@ -168,4 +170,61 @@ fun isSystemApp(pm: android.content.pm.PackageManager, pkg: String): Boolean {
     } catch (_: Exception) {
         true
     }
+}
+
+// ---------------------------------------------------------------- forecast and comparison
+
+/** Device total between two dates (inclusive), optionally for one network only. */
+fun sumDays(rows: List<DayTotal>, from: LocalDate, to: LocalDate, network: Int? = null): Long {
+    val a = from.toEpochDay()
+    val b = to.toEpochDay()
+    return rows.filter { it.day in a..b && (network == null || it.network == network) }.sumOf { it.rx + it.tx }
+}
+
+/** Where this billing cycle is heading if the rest of it looks like the days so far. */
+data class Forecast(val projTotal: Long, val projMobile: Long, val cycleEnd: LocalDate)
+
+/**
+ * Straight-line projection for the current cycle. Needs at least 3 days of data in the cycle
+ * (counted from the first day we have data, so a mid-cycle install is not under-counted) and
+ * returns null in the last day of the cycle, when there is nothing left to forecast.
+ */
+fun forecastCycle(rows: List<DayTotal>, today: LocalDate, cycleDay: Int): Forecast? {
+    val start = cycleStart(today, cycleDay)
+    val next = start.plusMonths(1)
+    val daysInCycle = ChronoUnit.DAYS.between(start, next).toInt()
+    val first = rows.minOfOrNull { it.day } ?: return null
+    val effStart = maxOf(start.toEpochDay(), first)
+    val elapsed = (today.toEpochDay() - effStart + 1).toInt()
+    if (elapsed < 3 || today.plusDays(1) >= next) return null
+    val total = sumDays(rows, start, today)
+    val mobile = sumDays(rows, start, today, NET_MOBILE)
+    return Forecast(total * daysInCycle / elapsed, mobile * daysInCycle / elapsed, next.minusDays(1))
+}
+
+/** [now] and [before] cover the same number of days, so the comparison is fair mid-period. */
+data class Compare(val label: String, val now: Long, val before: Long) {
+    /** Percent change, or null when there was no data in the earlier period. */
+    val pct: Int? get() = if (before <= 0L) null else Math.round((now - before) * 100f / before)
+}
+
+fun comparisons(rows: List<DayTotal>, today: LocalDate, weekStart: DayOfWeek, cycleDay: Int): List<Compare> {
+    val out = mutableListOf<Compare>()
+    val ws = today.with(TemporalAdjusters.previousOrSame(weekStart))
+    val wn = ChronoUnit.DAYS.between(ws, today)
+    out += Compare(
+        "This week vs last week",
+        sumDays(rows, ws, today),
+        sumDays(rows, ws.minusWeeks(1), ws.minusWeeks(1).plusDays(wn)),
+    )
+    val cs = cycleStart(today, cycleDay)
+    val cn = ChronoUnit.DAYS.between(cs, today)
+    val pcs = cs.minusMonths(1)
+    val pend = minOf(pcs.plusDays(cn), cs.minusDays(1))
+    out += Compare(
+        if (cycleDay == 1) "This month vs last month" else "This cycle vs last cycle",
+        sumDays(rows, cs, today),
+        sumDays(rows, pcs, pend),
+    )
+    return out
 }

@@ -71,6 +71,10 @@ object Prefs {
     fun setBackupResult(c: Context, ms: Long, msg: String) =
         sp(c).edit().putLong("backup_last", ms).putString("backup_msg", msg).apply()
 
+    /** The "set up a backup" reminder stays hidden until this time (epoch ms). */
+    fun nudgeSnoozeUntil(c: Context) = sp(c).getLong("nudge_snooze", 0L)
+    fun setNudgeSnoozeUntil(c: Context, v: Long) = sp(c).edit().putLong("nudge_snooze", v).apply()
+
     fun lastSyncDay(c: Context) = sp(c).getLong("last_sync_day", -1L)
     fun setLastSyncDay(c: Context, v: Long) = sp(c).edit().putLong("last_sync_day", v).apply()
 

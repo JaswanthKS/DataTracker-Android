@@ -61,6 +61,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     var backupFolderName by mutableStateOf(Prefs.backupFolderName(app)); private set
     var backupLastMs by mutableLongStateOf(Prefs.backupLastMs(app)); private set
     var backupMsg by mutableStateOf(Prefs.backupMsg(app)); private set
+    var nudgeSnoozeUntil by mutableLongStateOf(Prefs.nudgeSnoozeUntil(app)); private set
     var busy by mutableStateOf(false); private set
     var notice by mutableStateOf<String?>(null); private set
 
@@ -188,6 +189,12 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun updateAlertWifi(v: Boolean) {
         alertWifi = v
         Prefs.setAlertWifi(getApplication(), v)
+    }
+
+    /** Hides the backup reminder for 3 days. */
+    fun snoozeBackupNudge() {
+        nudgeSnoozeUntil = System.currentTimeMillis() + 3L * 24 * 3_600_000
+        Prefs.setNudgeSnoozeUntil(getApplication(), nudgeSnoozeUntil)
     }
 
     fun updateAmoled(v: Boolean) {
