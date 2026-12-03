@@ -966,7 +966,7 @@ fun SettingsScreen(vm: TrackerViewModel) {
         }
         Panel {
             Text("Appearance", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            ToggleRow("Pure black background (AMOLED)", vm.amoled) { vm.setAmoled(it) }
+            ToggleRow("Pure black background (AMOLED)", vm.amoled) { vm.updateAmoled(it) }
             Spacer(Modifier.height(4.dp))
             Text("Accent color", color = Muted, fontSize = 13.sp)
             Spacer(Modifier.height(6.dp))
@@ -974,7 +974,7 @@ fun SettingsScreen(vm: TrackerViewModel) {
                 AccentNames.forEachIndexed { i, label ->
                     FilterChip(
                         selected = vm.accent == i,
-                        onClick = { vm.setAccent(i) },
+                        onClick = { vm.updateAccent(i) },
                         label = { Text(label) },
                         leadingIcon = { Box(Modifier.size(10.dp).background(accentColor(i), CircleShape)) },
                         colors = FilterChipDefaults.filterChipColors(
