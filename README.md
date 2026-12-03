@@ -25,6 +25,9 @@ Data Tracker is an Android app that records how much Wi-Fi and mobile data your 
 - **Daily automatic backup** to a folder you choose (newest 7 kept), plus manual backup, restore and CSV export
 - **Background tracking** that keeps working even if you don't open the app for weeks
 - Optional monthly alert level and billing cycle start day (both off by default)
+- **Per-app monthly mobile data limits** with a notification at 80% and 100%
+- **Home-screen widget** showing today and this billing cycle
+- **Themes**: pure-black AMOLED background and four accent colors
 
 ## 🔒 Privacy and security
 
@@ -71,7 +74,7 @@ Or open the folder in Android Studio and press **Run**. On first launch, grant *
 
 ```
 app/src/main/java/com/datatrackerapp/usage/
-├── data/      Room database, preferences, backup/restore, alerts
+├── data/      Room database, preferences, backup/restore, alerts, per-app limits
 ├── usage/     Reads Android network stats and syncs them into the database
 ├── service/   Live speed foreground service
 ├── ui/        Compose screens, charts, theme, view model

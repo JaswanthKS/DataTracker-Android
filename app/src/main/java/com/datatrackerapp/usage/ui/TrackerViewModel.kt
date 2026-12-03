@@ -11,7 +11,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.datatrackerapp.usage.data.AppDb
 import com.datatrackerapp.usage.data.AppTotal
+import com.datatrackerapp.usage.data.AppLimits
 import com.datatrackerapp.usage.data.Backup
+import com.datatrackerapp.usage.data.GB
+import com.datatrackerapp.usage.widget.UsageWidget
 import com.datatrackerapp.usage.data.DayTotal
 import com.datatrackerapp.usage.data.HourTotal
 import com.datatrackerapp.usage.data.Prefs
@@ -51,6 +54,8 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     var liveOn by mutableStateOf(Prefs.liveOn(app)); private set
     var alertsOn by mutableStateOf(Prefs.alertsOn(app)); private set
     var alertWifi by mutableStateOf(Prefs.alertWifi(app)); private set
+    var amoled by mutableStateOf(Prefs.amoled(app)); private set
+    var accent by mutableIntStateOf(Prefs.accent(app)); private set
 
     var backupFolder by mutableStateOf(Prefs.backupFolder(app)); private set
     var backupFolderName by mutableStateOf(Prefs.backupFolderName(app)); private set
@@ -183,6 +188,28 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun updateAlertWifi(v: Boolean) {
         alertWifi = v
         Prefs.setAlertWifi(getApplication(), v)
+    }
+
+    fun setAmoled(v: Boolean) {
+        amoled = v
+        Prefs.setAmoled(getApplication(), v)
+        applyTheme(amoled, accent)
+        UsageWidget.refreshAsync(getApplication())
+    }
+
+    fun setAccent(i: Int) {
+        accent = i
+        Prefs.setAccent(getApplication(), i)
+        applyTheme(amoled, accent)
+        UsageWidget.refreshAsync(getApplication())
+    }
+
+    /** Monthly mobile-data limit for one app in whole GB. 0 = off. */
+    fun appLimitGb(pkg: String): Int = (Prefs.appLimit(getApplication(), pkg) / GB).toInt()
+
+    fun setAppLimitGb(pkg: String, gb: Int) {
+        Prefs.setAppLimit(getApplication(), pkg, gb.coerceIn(0, 500) * GB)
+        viewModelScope.launch(Dispatchers.IO) { AppLimits.check(getApplication()) }
     }
 
     fun setMonday(v: Boolean) {
