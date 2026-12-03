@@ -121,7 +121,7 @@ fun TrackerApp(vm: TrackerViewModel = viewModel()) {
             when {
                 t == 4 -> SettingsScreen(vm)
                 !granted -> PermissionGate()
-                t == 0 -> TodayScreen(vm)
+                t == 0 -> TodayScreen(vm) { tab = 4 }
                 t == 1 -> LiveScreen()
                 t == 2 -> HistoryScreen(vm)
                 else -> AppsScreen(vm)
@@ -306,7 +306,7 @@ private fun AppList(apps: List<AppRow>, onClick: ((String) -> Unit)?) {
 // ---------------------------------------------------------------- Today
 
 @Composable
-fun TodayScreen(vm: TrackerViewModel) {
+fun TodayScreen(vm: TrackerViewModel, onOpenSettings: () -> Unit = {}) {
     val ctx = LocalContext.current
     val rows by vm.totals.collectAsStateWithLifecycle()
     val speed by LiveSpeed.flow.collectAsStateWithLifecycle()
@@ -346,8 +346,31 @@ fun TodayScreen(vm: TrackerViewModel) {
     val topData by topFlow.collectAsStateWithLifecycle(initialValue = emptyList<AppTotal>())
     val topApps = remember(topData) { buildAppRows(topData, 0, ctx.packageManager).take(5) }
 
+    // Backup reminder: only once there is history worth protecting, and never more than every 3 days.
+    val nowMs = System.currentTimeMillis()
+    val hasHistory = rows.map { it.day }.distinct().size >= 3
+    val nudge: String? = when {
+        !hasHistory || nowMs < vm.nudgeSnoozeUntil -> null
+        vm.backupFolder == null -> "Your history only lives on this phone. Set up the daily backup so it survives a lost or reset phone."
+        vm.backupLastMs > 0L && nowMs - vm.backupLastMs > 7L * 24 * 3_600_000 ->
+            "The last backup was more than 7 days ago. Check your backup folder in Settings."
+        else -> null
+    }
+
     ScreenColumn {
         Title("Today", today.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US)))
+        if (nudge != null) {
+            Panel {
+                CardHeader("Back up your history", Icons.Rounded.NotificationsActive)
+                Spacer(Modifier.height(6.dp))
+                Text(nudge, color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onOpenSettings) { Text("Open Settings") }
+                    OutlinedButton(onClick = { vm.snoozeBackupNudge() }) { Text("Later") }
+                }
+            }
+        }
         HeroPanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -398,6 +421,43 @@ fun TodayScreen(vm: TrackerViewModel) {
         }
         HourlyPanel(selDay?.let { week.getOrNull(it)?.date } ?: today, vm::hours)
         TotalsPanel(rows, weekStart, vm.cycleDay)
+        val forecast = remember(rows, vm.cycleDay) { forecastCycle(rows, today, vm.cycleDay) }
+        if (forecast != null) {
+            Panel {
+                CardHeader("Forecast for this cycle", Icons.Rounded.DataUsage)
+                Spacer(Modifier.height(8.dp))
+                Text("About ${fmtBytes(forecast.projTotal)}", color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "by ${forecast.cycleEnd.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))}, " +
+                        "of which about ${fmtBytes(forecast.projMobile)} on mobile data. Based on your use so far this cycle.",
+                    color = Muted, fontSize = 12.sp,
+                )
+                if (vm.capGb > 0 && forecast.projMobile > vm.capGb * 1_073_741_824L) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("That is over your ${vm.capGb} GB mobile alert level.", color = MobileColor, fontSize = 13.sp)
+                }
+            }
+        }
+        val compares = remember(rows, vm.mondayStart, vm.cycleDay) { comparisons(rows, today, weekStart, vm.cycleDay) }
+        Panel {
+            CardHeader("Compared with before", Icons.Rounded.BarChart)
+            Text("Same number of days in each period.", color = Muted, fontSize = 12.sp)
+            compares.forEach { c ->
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(c.label, color = TextMain, fontSize = 13.sp)
+                        Text("${fmtBytes(c.now)} vs ${fmtBytes(c.before)}", color = Muted, fontSize = 12.sp)
+                    }
+                    val pct = c.pct
+                    when {
+                        pct == null -> Text("No earlier data", color = Muted, fontSize = 12.sp)
+                        pct > 0 -> Text("▲ $pct% more", color = MobileColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        pct < 0 -> Text("▼ ${-pct}% less", color = WifiColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        else -> Text("No change", color = Muted, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
         Panel {
             CardHeader("Top apps today", Icons.Rounded.Apps)
             Spacer(Modifier.height(6.dp))
