@@ -190,14 +190,14 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         Prefs.setAlertWifi(getApplication(), v)
     }
 
-    fun setAmoled(v: Boolean) {
+    fun updateAmoled(v: Boolean) {
         amoled = v
         Prefs.setAmoled(getApplication(), v)
         applyTheme(amoled, accent)
         UsageWidget.refreshAsync(getApplication())
     }
 
-    fun setAccent(i: Int) {
+    fun updateAccent(i: Int) {
         accent = i
         Prefs.setAccent(getApplication(), i)
         applyTheme(amoled, accent)

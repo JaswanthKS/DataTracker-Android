@@ -158,7 +158,7 @@ fun SettingsScreen(vm: TrackerViewModel) {
 
         SettingsSection("Appearance") {
             SettingSwitch(Icons.Rounded.DarkMode, "Pure black background", "Saves battery on OLED screens", vm.amoled) {
-                vm.setAmoled(it)
+                vm.updateAmoled(it)
             }
             RowDivider()
             SettingRow(Icons.Rounded.Palette, "Accent color", AccentNames.getOrElse(vm.accent) { AccentNames[0] })
@@ -167,7 +167,7 @@ fun SettingsScreen(vm: TrackerViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 AccentNames.forEachIndexed { i, label ->
-                    AccentSwatch(label, accentColor(i), vm.accent == i) { vm.setAccent(i) }
+                    AccentSwatch(label, accentColor(i), vm.accent == i) { vm.updateAccent(i) }
                 }
             }
         }
