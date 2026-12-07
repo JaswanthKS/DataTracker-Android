@@ -1,15 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Usage ring: violet = Wi-Fi, coral = mobile, with a download arrow in the middle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Bar 1 -->
-    <path android:fillColor="#4FD1B5" android:pathData="M25,69h14v11h-14z" />
-    <path android:fillColor="#F2A65A" android:pathData="M25,60h14v9h-14z" />
-    <!-- Bar 2 -->
-    <path android:fillColor="#4FD1B5" android:pathData="M47,57h14v23h-14z" />
-    <path android:fillColor="#F2A65A" android:pathData="M47,48h14v9h-14z" />
-    <!-- Bar 3 -->
-    <path android:fillColor="#4FD1B5" android:pathData="M69,43h14v37h-14z" />
-    <path android:fillColor="#F2A65A" android:pathData="M69,34h14v9h-14z" />
+    <path
+        android:pathData="M61.52,33.32A22,22 0,1 1,33.33 61.52"
+        android:strokeColor="#A68BFF"
+        android:strokeWidth="10"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M33.33,46.48A22,22 0,0 1,46.48 33.33"
+        android:strokeColor="#FF7E6B"
+        android:strokeWidth="10"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,45v17M47.5,55.5l6.5,6.5 6.5,-6.5"
+        android:strokeColor="#F3EFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

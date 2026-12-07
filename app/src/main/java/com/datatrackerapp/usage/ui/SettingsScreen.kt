@@ -140,8 +140,8 @@ fun SettingsScreen(vm: TrackerViewModel) {
             RowDivider()
             SettingRow(
                 Icons.Rounded.SignalCellularAlt,
-                "Monthly mobile alert level",
-                "Shows a progress bar on Today",
+                "Mobile alert level",
+                "Monthly. Shows a progress bar on Today",
                 tint = MobileColor,
             ) {
                 Stepper(if (vm.capGb == 0) "Off" else "${vm.capGb} GB", { vm.setCap(vm.capGb - 1) }, { vm.setCap(vm.capGb + 1) })
@@ -149,8 +149,8 @@ fun SettingsScreen(vm: TrackerViewModel) {
             RowDivider()
             SettingRow(
                 Icons.Rounded.Event,
-                "Billing cycle start day",
-                "Leave at 1 for calendar months",
+                "Billing cycle start",
+                "Day of the month. Leave at 1 for calendar months",
             ) {
                 Stepper("${vm.cycleDay}", { vm.updateCycleDay(vm.cycleDay - 1) }, { vm.updateCycleDay(vm.cycleDay + 1) })
             }

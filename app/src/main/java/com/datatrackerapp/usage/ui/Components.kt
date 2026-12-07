@@ -320,7 +320,7 @@ internal fun Pill(
 internal fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     Row(
         Modifier
-            .height(40.dp)
+            .height(36.dp)
             .clip(CircleShape)
             .background(Panel2),
         verticalAlignment = Alignment.CenterVertically,
@@ -333,7 +333,7 @@ internal fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.widthIn(min = 52.dp),
+            modifier = Modifier.widthIn(min = 44.dp),
         )
         StepButton(Icons.Rounded.Add, "Increase", onPlus)
     }
@@ -343,7 +343,7 @@ internal fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
 private fun StepButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(40.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
