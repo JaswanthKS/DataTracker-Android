@@ -12,40 +12,50 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DataUsage
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -71,9 +81,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 
 @Composable
@@ -101,162 +109,81 @@ fun TrackerApp(vm: TrackerViewModel = viewModel()) {
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val items = listOf(
-        "Today" to Icons.Default.Home,
-        "Live" to Icons.Default.PlayArrow,
-        "History" to Icons.Default.DateRange,
-        "Apps" to Icons.Default.Menu,
-        "Settings" to Icons.Default.Settings,
+        NavItem("Today", Icons.Rounded.Home),
+        NavItem("Live", Icons.Rounded.Speed),
+        NavItem("History", Icons.Rounded.BarChart),
+        NavItem("Apps", Icons.Rounded.Apps),
+        NavItem("Settings", Icons.Rounded.Settings),
     )
-    Scaffold(
-        containerColor = Bg,
-        bottomBar = {
-            NavigationBar(containerColor = Bg) {
-                items.forEachIndexed { i, (label, icon) ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Icon(icon, contentDescription = null) },
-                        label = { Text(label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Bg,
-                            selectedTextColor = WifiColor,
-                            indicatorColor = WifiColor,
-                            unselectedIconColor = Muted,
-                            unselectedTextColor = Muted,
-                        ),
-                    )
-                }
-            }
-        },
-    ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        Crossfade(targetState = tab, modifier = Modifier.fillMaxSize().statusBarsPadding(), label = "tab") { t ->
             when {
-                tab == 4 -> SettingsScreen(vm)
+                t == 4 -> SettingsScreen(vm)
                 !granted -> PermissionGate()
-                tab == 0 -> TodayScreen(vm)
-                tab == 1 -> LiveScreen()
-                tab == 2 -> HistoryScreen(vm)
+                t == 0 -> TodayScreen(vm)
+                t == 1 -> LiveScreen()
+                t == 2 -> HistoryScreen(vm)
                 else -> AppsScreen(vm)
             }
         }
+        // Content fades out under the floating bar instead of being cut off by it.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(navBottom + NavBarHeight + NavBarMargin + 28.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Bg.copy(alpha = 0.85f), Bg))),
+        )
+        FloatingNavBar(items, tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 // ---------------------------------------------------------------- shared pieces
 
 @Composable
-private fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        content = content,
-    )
-}
-
-@Composable
-private fun Title(text: String, sub: String? = null) {
-    Column {
-        if (sub != null) Text(sub, color = Muted, fontSize = 13.sp)
-        Text(text, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
 private fun PermissionGate() {
     val ctx = LocalContext.current
     ScreenColumn {
-        Title("One-time setup")
-        Panel {
-            Text("Allow usage access", color = TextMain, fontWeight = FontWeight.SemiBold)
+        Title("Welcome", "One-time setup")
+        HeroPanel {
+            IconBadge(Icons.Rounded.DataUsage, WifiColor, 56.dp)
+            Spacer(Modifier.height(16.dp))
+            Text("Allow usage access", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Text(
                 "Android only shares per-app data usage with apps you grant Usage access. " +
                     "This app has no internet permission, so your numbers never leave this phone.",
-                color = Muted, fontSize = 14.sp,
+                color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
             )
             Spacer(Modifier.height(16.dp))
-            Button(onClick = {
-                val i = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
-                try { ctx.startActivity(i) } catch (_: Exception) {
-                    ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            listOf(
+                "Tap Open settings below",
+                "Pick Data Tracker in the list",
+                "Turn on Permit usage access, then come back",
+            ).forEachIndexed { i, step ->
+                Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(24.dp).background(WifiColor.copy(alpha = 0.18f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("${i + 1}", color = WifiColor, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    Spacer(Modifier.width(12.dp))
+                    Text(step, color = TextMain, fontSize = 14.sp)
                 }
-            }) { Text("Open settings") }
-        }
-    }
-}
-
-@Composable
-fun StackedBars(
-    buckets: List<Bucket>,
-    modifier: Modifier = Modifier,
-    selected: Int? = null,
-    onSelect: ((Int) -> Unit)? = null,
-) {
-    val tapModifier = if (onSelect != null) {
-        modifier.pointerInput(buckets.size) {
-            detectTapGestures { off ->
-                val n = buckets.size
-                if (n > 0) onSelect((off.x / size.width * n).toInt().coerceIn(0, n - 1))
             }
-        }
-    } else modifier
-    Canvas(tapModifier) {
-        val n = buckets.size
-        if (n == 0) return@Canvas
-        val max = buckets.maxOf { it.total }.coerceAtLeast(1L).toFloat()
-        val gap = 4.dp.toPx()
-        val w = (size.width - gap * (n - 1)) / n
-        val r = CornerRadius(3.dp.toPx())
-        buckets.forEachIndexed { i, b ->
-            val x = i * (w + gap)
-            val alpha = if (selected == null || selected == i) 1f else 0.35f
-            if (b.total == 0L) {
-                drawRoundRect(Panel2, Offset(x, size.height - 3.dp.toPx()), Size(w, 3.dp.toPx()), r)
-                return@forEachIndexed
-            }
-            val wh = size.height * b.wifi / max
-            val mh = size.height * b.mobile / max
-            if (wh > 0f) drawRoundRect(WifiColor.copy(alpha = alpha), Offset(x, size.height - wh), Size(w, wh), r)
-            if (mh > 0f) drawRoundRect(MobileColor.copy(alpha = alpha), Offset(x, size.height - wh - mh), Size(w, mh), r)
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = {
+                    val i = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                    try { ctx.startActivity(i) } catch (_: Exception) {
+                        ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = CircleShape,
+            ) { Text("Open settings", fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
         }
     }
-}
-
-@Composable
-private fun BarLabels(buckets: List<Bucket>) {
-    if (buckets.isEmpty()) return
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        listOf(buckets.first(), buckets[buckets.size / 2], buckets.last()).forEach {
-            Text(it.label, color = Muted, fontSize = 11.sp)
-        }
-    }
-}
-
-@Composable
-private fun SelectionInfo(b: Bucket?) {
-    if (b == null) {
-        Text("Tap a bar to see the exact usage", color = Muted, fontSize = 12.sp)
-    } else {
-        Column(Modifier.fillMaxWidth().background(Panel2, RoundedCornerShape(14.dp)).padding(12.dp)) {
-            Text(b.full, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Spacer(Modifier.height(6.dp))
-            Legend(b.wifi, b.mobile)
-            Spacer(Modifier.height(4.dp))
-            Text("Total ${fmtBytes(b.total)}", color = TextMain, fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-private fun SelectableChart(buckets: List<Bucket>, height: Dp, selected: Int?, onSelect: (Int) -> Unit) {
-    StackedBars(buckets, Modifier.fillMaxWidth().height(height), selected, onSelect)
-    Spacer(Modifier.height(6.dp))
-    BarLabels(buckets)
-    Spacer(Modifier.height(12.dp))
-    SelectionInfo(selected?.let { buckets.getOrNull(it) })
 }
 
 /** Usage for each hour of one day. Tap a bar for that hour's Wi-Fi and mobile data. */
@@ -268,77 +195,17 @@ private fun HourlyPanel(date: LocalDate, hoursFor: (Long, Long) -> Flow<List<Hou
     val buckets = remember(rows, date) { buildHourBuckets(rows, sh, eh, ZoneId.systemDefault()) }
     var sel by remember(date) { mutableStateOf<Int?>(null) }
     Panel {
-        Text(
-            "By hour · " + date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)),
-            color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+        CardHeader(
+            "By hour",
+            Icons.Rounded.Schedule,
+            trailing = date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         if (buckets.all { it.total == 0L }) {
             Text("No hourly detail saved for this day.", color = Muted, fontSize = 13.sp)
         } else {
             SelectableChart(buckets, 110.dp, sel) { sel = it }
         }
-    }
-}
-
-@Composable
-private fun Dot(color: Color) {
-    Box(Modifier.padding(top = 2.dp, end = 6.dp).size(10.dp).background(color, CircleShape))
-}
-
-@Composable
-private fun Legend(wifi: Long, mobile: Long) {
-    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row { Dot(WifiColor); Text("Wi-Fi ${fmtBytes(wifi)}", color = TextMain, fontSize = 13.sp) }
-        Row { Dot(MobileColor); Text("Mobile ${fmtBytes(mobile)}", color = TextMain, fontSize = 13.sp) }
-    }
-}
-
-@Composable
-private fun PeriodSelector(period: Period, onChange: (Period) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Panel1, RoundedCornerShape(26.dp)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Period.values().forEach { p ->
-            val sel = p == period
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(if (sel) WifiColor else Color.Transparent)
-                    .selectable(selected = sel, role = Role.Tab, onClick = { onChange(p) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    p.label,
-                    color = if (sel) Bg else Muted,
-                    fontSize = 13.sp,
-                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-/** "‹ November 2026 ›" stepper to move back and forward through periods. */
-@Composable
-private fun PeriodNav(period: Period, offset: Int, weekStart: DayOfWeek, cycleDay: Int, onOffset: (Int) -> Unit) {
-    val canBack = period != Period.TOTAL
-    val canForward = period != Period.TOTAL && offset > 0
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        TextButton(
-            onClick = { onOffset(offset + 1) },
-            enabled = canBack,
-            modifier = Modifier.semantics { contentDescription = "Previous period" },
-        ) { Text("‹", color = if (canBack) WifiColor else Panel2, fontSize = 28.sp) }
-        Text(periodLabel(period, offset, LocalDate.now(), weekStart, cycleDay), color = TextMain, fontWeight = FontWeight.SemiBold)
-        TextButton(
-            onClick = { onOffset(offset - 1) },
-            enabled = canForward,
-            modifier = Modifier.semantics { contentDescription = "Next period" },
-        ) { Text("›", color = if (canForward) WifiColor else Panel2, fontSize = 28.sp) }
     }
 }
 
@@ -354,20 +221,23 @@ private fun TotalsPanel(rows: List<DayTotal>, weekStart: DayOfWeek, cycleDay: In
         "All time" to 0L,
     )
     Panel {
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        CardHeader("Totals", Icons.Rounded.DataUsage)
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             Spacer(Modifier.weight(1.2f))
             Text("Wi-Fi", color = WifiColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
             Text("Mobile", color = MobileColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
             Text("Total", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
         }
-        periods.forEach { (label, from) ->
+        periods.forEachIndexed { idx, (label, from) ->
             val w = rows.filter { it.day >= from && it.network == NET_WIFI }.sumOf { it.rx + it.tx }
             val m = rows.filter { it.day >= from && it.network == NET_MOBILE }.sumOf { it.rx + it.tx }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1.2f))
+            HorizontalDivider(color = Outline, thickness = 1.dp)
+            Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = if (idx == 0) TextMain else Muted, fontSize = 13.sp, modifier = Modifier.weight(1.2f))
                 Text(fmtBytes(w), color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                 Text(fmtBytes(m), color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                Text(fmtBytes(w + m), color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(fmtBytes(w + m), color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
             }
         }
     }
@@ -386,32 +256,47 @@ private fun buildAppRows(data: List<AppTotal>, filter: Int, pm: PackageManager):
 
 @Composable
 private fun AppList(apps: List<AppRow>, onClick: ((String) -> Unit)?) {
-    val maxTotal = (apps.firstOrNull()?.total ?: 1L).coerceAtLeast(1L)
-    if (apps.isEmpty()) Text("No usage recorded for this period.", color = Muted, fontSize = 14.sp)
+    val maxTotal = (apps.maxOfOrNull { it.total } ?: 1L).coerceAtLeast(1L)
+    if (apps.isEmpty()) {
+        Text(
+            "No usage recorded for this period.",
+            color = Muted,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+    }
     apps.forEach { a ->
-        val rowMod = if (onClick != null) Modifier.clickable(role = Role.Button) { onClick(a.pkg) } else Modifier
+        val rowMod = if (onClick != null) {
+            Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onClick(a.pkg) }
+        } else Modifier
         Row(
-            Modifier.fillMaxWidth().then(rowMod).padding(vertical = 10.dp),
+            Modifier.fillMaxWidth().then(rowMod).padding(vertical = 10.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                Modifier.size(40.dp).background(Panel2, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) { Text(a.name.take(1).uppercase(), color = WifiColor, fontWeight = FontWeight.Bold) }
+            AppIcon(a.pkg, a.name, 42.dp)
             Column(Modifier.weight(1f)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(a.name, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                    Text(fmtBytes(a.total), color = TextMain, fontSize = 14.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        a.name,
+                        color = TextMain,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(fmtBytes(a.total), color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.height(6.dp))
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Panel2)) {
-                    Row(Modifier.fillMaxWidth((a.total.toFloat() / maxTotal).coerceIn(0.02f, 1f)).fillMaxHeight()) {
+                Spacer(Modifier.height(7.dp))
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Panel2)) {
+                    Row(Modifier.fillMaxWidth((a.total.toFloat() / maxTotal).coerceIn(0.02f, 1f)).fillMaxHeight().clip(CircleShape)) {
                         if (a.wifi > 0) Box(Modifier.weight(a.wifi.toFloat()).fillMaxHeight().background(WifiColor))
                         if (a.mobile > 0) Box(Modifier.weight(a.mobile.toFloat()).fillMaxHeight().background(MobileColor))
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(5.dp))
                 Text("Wi-Fi ${fmtBytes(a.wifi)} · Mobile ${fmtBytes(a.mobile)}", color = Muted, fontSize = 11.sp)
             }
         }
@@ -430,6 +315,7 @@ fun TodayScreen(vm: TrackerViewModel) {
     val todayRows = rows.filter { it.day == today.toEpochDay() }
     val wifi = todayRows.filter { it.network == NET_WIFI }.sumOf { it.rx + it.tx }
     val mobile = todayRows.filter { it.network == NET_MOBILE }.sumOf { it.rx + it.tx }
+    val yesterday = rows.filter { it.day == today.toEpochDay() - 1 }.sumOf { it.rx + it.tx }
     val week = buildBuckets(rows, Period.DAY, today, weekStart).takeLast(7)
     var selDay by remember { mutableStateOf<Int?>(null) }
 
@@ -461,56 +347,79 @@ fun TodayScreen(vm: TrackerViewModel) {
     val topApps = remember(topData) { buildAppRows(topData, 0, ctx.packageManager).take(5) }
 
     ScreenColumn {
-        Title("Today", today.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)))
-        Panel {
-            Text("Total data used today", color = Muted, fontSize = 13.sp)
-            Text(fmtBytes(wifi + mobile), color = TextMain, fontSize = 44.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))) {
-                Box(Modifier.weight(wifi.coerceAtLeast(1L).toFloat()).fillMaxHeight().background(WifiColor))
-                Box(Modifier.weight(mobile.coerceAtLeast(1L).toFloat()).fillMaxHeight().background(MobileColor))
+        Title("Today", today.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US)))
+        HeroPanel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Data used today", color = Muted, fontSize = 13.sp)
+                    Text(
+                        fmtBytes(wifi + mobile),
+                        color = TextMain,
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-1).sp,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text("Yesterday ${fmtBytes(yesterday)}", color = Muted, fontSize = 12.sp)
+                }
+                Spacer(Modifier.width(12.dp))
+                UsageRing(wifi, mobile, Modifier.size(96.dp))
             }
-            Spacer(Modifier.height(12.dp))
-            Legend(wifi, mobile)
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SplitTile(Icons.Rounded.Wifi, "Wi-Fi", wifi, WifiColor, Modifier.weight(1f))
+                SplitTile(Icons.Rounded.SignalCellularAlt, "Mobile", mobile, MobileColor, Modifier.weight(1f))
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Panel(Modifier.weight(1f)) {
-                Text("Download now", color = Muted, fontSize = 12.sp)
-                Text(fmtSpeed(speed.first), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
-            Panel(Modifier.weight(1f)) {
-                Text("Upload now", color = Muted, fontSize = 12.sp)
-                Text(fmtSpeed(speed.second), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
+            StatTile(Icons.Rounded.ArrowDownward, "Download", fmtSpeed(speed.first), WifiColor, Modifier.weight(1f))
+            StatTile(Icons.Rounded.ArrowUpward, "Upload", fmtSpeed(speed.second), MobileColor, Modifier.weight(1f))
         }
-        TotalsPanel(rows, weekStart, vm.cycleDay)
         if (vm.capGb > 0) {
             val monthStart = cycleStart(today, vm.cycleDay).toEpochDay()
             val monthMobile = rows.filter { it.network == NET_MOBILE && it.day >= monthStart }.sumOf { it.rx + it.tx }
             val cap = vm.capGb * 1_073_741_824L
             Panel {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Mobile alert level", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text("${fmtBytes(monthMobile)} / ${vm.capGb} GB", color = Muted, fontSize = 14.sp)
-                }
-                Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { (monthMobile.toFloat() / cap).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                    color = MobileColor,
-                    trackColor = Panel2,
+                CardHeader(
+                    "Mobile alert level",
+                    Icons.Rounded.NotificationsActive,
+                    trailing = "${fmtBytes(monthMobile)} / ${vm.capGb} GB",
+                    tint = MobileColor,
                 )
+                Spacer(Modifier.height(14.dp))
+                Meter(monthMobile.toFloat() / cap, MobileColor)
             }
         }
         Panel {
-            Text("Last 7 days", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
-            SelectableChart(week, 90.dp, selDay) { selDay = it }
+            CardHeader("Last 7 days", Icons.Rounded.BarChart)
+            Spacer(Modifier.height(14.dp))
+            SelectableChart(week, 100.dp, selDay) { selDay = it }
         }
         HourlyPanel(selDay?.let { week.getOrNull(it)?.date } ?: today, vm::hours)
+        TotalsPanel(rows, weekStart, vm.cycleDay)
         Panel {
-            Text("Top apps today", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            CardHeader("Top apps today", Icons.Rounded.Apps)
+            Spacer(Modifier.height(6.dp))
             AppList(topApps, null)
+        }
+    }
+}
+
+/** Wi-Fi or mobile share inside the Today headline card. */
+@Composable
+private fun SplitTile(icon: ImageVector, label: String, bytes: Long, color: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .background(Bg.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(icon, color, 34.dp)
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(label, color = Muted, fontSize = 12.sp)
+            Text(fmtBytes(bytes), color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -529,15 +438,21 @@ fun HistoryScreen(vm: TrackerViewModel) {
     val mobile = buckets.sumOf { it.mobile }
 
     ScreenColumn {
-        Title("History")
+        Title("History", "Saved on this phone")
         PeriodSelector(period) { period = it }
-        Panel {
+        HeroPanel {
             Text("Shown in chart", color = Muted, fontSize = 13.sp)
-            Text(fmtBytes(wifi + mobile), color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(14.dp))
-            SelectableChart(buckets, 130.dp, selected) { selected = it }
-            Spacer(Modifier.height(12.dp))
+            Text(
+                fmtBytes(wifi + mobile),
+                color = TextMain,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.8).sp,
+            )
+            Spacer(Modifier.height(6.dp))
             Legend(wifi, mobile)
+            Spacer(Modifier.height(18.dp))
+            SelectableChart(buckets, 140.dp, selected) { selected = it }
         }
         val selDate = if (period == Period.DAY) selected?.let { buckets.getOrNull(it)?.date } else null
         if (selDate != null) HourlyPanel(selDate, vm::hours)
@@ -581,75 +496,63 @@ fun AppsScreen(vm: TrackerViewModel) {
     val mobile = apps.sumOf { it.mobile }
 
     ScreenColumn {
-        Title("Apps")
+        Title("Apps", if (apps.size == 1) "1 app" else "${apps.size} apps")
         PeriodSelector(period) { period = it; offset = 0 }
         PeriodNav(period, offset, weekStart, vm.cycleDay) { offset = it }
-        Panel {
+        HeroPanel {
             Text("Apps shown", color = Muted, fontSize = 13.sp)
-            Text(fmtBytes(wifi + mobile), color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
+            Text(
+                fmtBytes(wifi + mobile),
+                color = TextMain,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.8).sp,
+            )
+            Spacer(Modifier.height(8.dp))
             Legend(wifi, mobile)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("All", "Wi-Fi", "Mobile").forEachIndexed { i, label ->
-                FilterChip(
-                    selected = filter == i,
-                    onClick = { filter = i },
-                    label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = WifiColor,
-                        selectedLabelColor = Bg,
-                        containerColor = Panel1,
-                        labelColor = Muted,
-                    ),
-                )
-            }
-        }
+        Segmented(listOf("All", "Wi-Fi", "Mobile"), filter) { filter = it }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             placeholder = { Text("Search apps", color = Muted) },
-            shape = RoundedCornerShape(16.dp),
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = if (query.isNotEmpty()) {
+                {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    }
+                }
+            } else null,
+            shape = CircleShape,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = TextMain,
                 unfocusedTextColor = TextMain,
+                focusedContainerColor = Panel1,
+                unfocusedContainerColor = Panel1,
                 focusedBorderColor = WifiColor,
-                unfocusedBorderColor = Panel2,
+                unfocusedBorderColor = Outline,
                 cursorColor = WifiColor,
+                focusedLeadingIconColor = WifiColor,
+                unfocusedLeadingIconColor = Muted,
+                focusedTrailingIconColor = Muted,
+                unfocusedTrailingIconColor = Muted,
             ),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Most data", "A–Z").forEachIndexed { i, label ->
-                FilterChip(
-                    selected = (i == 1) == sortByName,
-                    onClick = { sortByName = i == 1 },
-                    label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = WifiColor,
-                        selectedLabelColor = Bg,
-                        containerColor = Panel1,
-                        labelColor = Muted,
-                    ),
-                )
-            }
-            FilterChip(
-                selected = hideSystem,
-                onClick = { hideSystem = !hideSystem },
-                label = { Text("Hide system apps") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = WifiColor,
-                    selectedLabelColor = Bg,
-                    containerColor = Panel1,
-                    labelColor = Muted,
-                ),
-            )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Pill("Most data", !sortByName) { sortByName = false }
+            Pill("A–Z", sortByName) { sortByName = true }
+            Pill("Hide system apps", hideSystem, role = Role.Checkbox) { hideSystem = !hideSystem }
         }
-        Panel { AppList(apps) { selected = it } }
+        Panel(padding = 12.dp) { AppList(apps) { selected = it } }
         Text(
             "Tap an app for its full history. Per-app totals come from Android usage stats; live per-app speed isn't available on Android 10+.",
-            color = Muted, fontSize = 12.sp,
+            color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
         )
     }
 }
@@ -667,8 +570,26 @@ private fun AppDetail(vm: TrackerViewModel, pkg: String, weekStart: DayOfWeek, o
     val mobile = buckets.sumOf { it.mobile }
 
     ScreenColumn {
-        TextButton(onClick = onBack) { Text("‹ Back to apps", color = WifiColor) }
-        Title(name, pkg)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back to apps", onClick = onBack)
+            Spacer(Modifier.width(14.dp))
+            AppIcon(pkg, name, 48.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    name,
+                    color = TextMain,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(pkg, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         val cycleFrom = cycleStart(LocalDate.now(), vm.cycleDay).toEpochDay()
         val cycleMobile = rows.filter { it.network == NET_MOBILE && it.day >= cycleFrom }.sumOf { it.rx + it.tx }
         var limitGb by remember(pkg) { mutableIntStateOf(vm.appLimitGb(pkg)) }
@@ -681,41 +602,42 @@ private fun AppDetail(vm: TrackerViewModel, pkg: String, weekStart: DayOfWeek, o
             ) limitNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         Panel {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Monthly mobile data limit", color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { changeLimit(limitGb - 1) }) { Text("−") }
-                Text(if (limitGb == 0) "Off" else "$limitGb GB", color = TextMain, modifier = Modifier.padding(horizontal = 10.dp))
-                OutlinedButton(onClick = { changeLimit(limitGb + 1) }) { Text("+") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.NotificationsActive, MobileColor, 30.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Monthly mobile limit", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Counts mobile data only", color = Muted, fontSize = 12.sp)
+                }
+                Stepper(if (limitGb == 0) "Off" else "$limitGb GB", { changeLimit(limitGb - 1) }, { changeLimit(limitGb + 1) })
             }
             if (limitGb > 0) {
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { (cycleMobile.toFloat() / (limitGb * GB).toFloat()).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = if (cycleMobile >= limitGb * GB) MobileColor else WifiColor,
-                    trackColor = Panel2,
-                )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(14.dp))
+                val over = cycleMobile >= limitGb * GB
+                Meter(cycleMobile.toFloat() / (limitGb * GB).toFloat(), if (over) MobileColor else WifiColor)
+                Spacer(Modifier.height(6.dp))
                 Text("${fmtBytes(cycleMobile)} used this billing cycle", color = Muted, fontSize = 12.sp)
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
-                "You get a notification at 80% and again at 100% of the limit. Counts mobile data only.",
+                "You get a notification at 80% and again at 100% of the limit.",
                 color = Muted, fontSize = 12.sp,
             )
         }
         PeriodSelector(period) { period = it }
-        Panel {
+        HeroPanel {
             Text("Shown in chart", color = Muted, fontSize = 13.sp)
-            Text(fmtBytes(wifi + mobile), color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(14.dp))
-            SelectableChart(buckets, 130.dp, selected) { selected = it }
-            Spacer(Modifier.height(12.dp))
+            Text(
+                fmtBytes(wifi + mobile),
+                color = TextMain,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.8).sp,
+            )
+            Spacer(Modifier.height(6.dp))
             Legend(wifi, mobile)
+            Spacer(Modifier.height(18.dp))
+            SelectableChart(buckets, 140.dp, selected) { selected = it }
         }
         val selDate = if (period == Period.DAY) selected?.let { buckets.getOrNull(it)?.date } else null
         if (selDate != null) HourlyPanel(selDate, { f, t -> vm.appHours(pkg, f, t) })
@@ -828,43 +750,47 @@ fun LiveScreen() {
     }
 
     ScreenColumn {
-        Title("Live", "Updates every second")
+        Title("Live", "Updates every second") { LiveBadge() }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Panel(Modifier.weight(1f)) {
-                Text("Download", color = Muted, fontSize = 12.sp)
-                Text(fmtSpeed(totalDown), color = WifiColor, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
-            Panel(Modifier.weight(1f)) {
-                Text("Upload", color = Muted, fontSize = 12.sp)
-                Text(fmtSpeed(totalUp), color = MobileColor, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
+            StatTile(Icons.Rounded.ArrowDownward, "Download", fmtSpeed(totalDown), WifiColor, Modifier.weight(1f), valueColor = WifiColor)
+            StatTile(Icons.Rounded.ArrowUpward, "Upload", fmtSpeed(totalUp), MobileColor, Modifier.weight(1f), valueColor = MobileColor)
         }
-        Panel {
-            Text("Apps using data", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Panel(padding = 14.dp) {
+            Box(Modifier.padding(4.dp)) { CardHeader("Apps using data", Icons.Rounded.Apps) }
             if (rows.isEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Nothing reported yet. Android updates per-app numbers every little while, so a quiet " +
                         "app can take a minute or two to appear.",
-                    color = Muted, fontSize = 13.sp,
+                    color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
             rows.forEach { r ->
                 val active = r.down + r.up > 0
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (active) WifiColor.copy(alpha = 0.07f) else Color.Transparent)
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(
-                        Modifier.size(40.dp).background(Panel2, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(r.name.take(1).uppercase(), color = WifiColor, fontWeight = FontWeight.Bold) }
+                    AppIcon(r.pkg, r.name, 40.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(r.name, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                        Text(
+                            r.name,
+                            color = TextMain,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Text(
                             (if (r.net.isNotEmpty()) r.net + " · " else "") + "since opened " + fmtBytes(r.session),
-                            color = Muted, fontSize = 11.sp,
+                            color = Muted, fontSize = 11.sp, maxLines = 1,
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
@@ -877,176 +803,35 @@ fun LiveScreen() {
         Text(
             "Speed at the top is real-time. App rows come from Android's usage stats, which are " +
                 "published in batches (last update ${staleSecs}s ago), so an app can show up a little late.",
-            color = Muted, fontSize = 12.sp,
+            color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
         )
     }
 }
 
-// ---------------------------------------------------------------- Settings
-
+/** Pulsing "LIVE" tag next to the Live title. */
 @Composable
-fun SettingsScreen(vm: TrackerViewModel) {
-    val ctx = LocalContext.current
-    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) vm.setLive(true)
-    }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) vm.exportCsv(uri)
-    }
-    val alertPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) vm.setAlerts(true)
-    }
-    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) vm.saveBackupTo(uri)
-    }
-    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.restoreFrom(uri)
-    }
-    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) vm.chooseBackupFolder(uri)
-    }
-    ScreenColumn {
-        Title("Settings")
-        Panel {
-            ToggleRow("Show live speed in status bar", vm.liveOn) { on ->
-                if (!on) vm.setLive(false)
-                else if (Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                ) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else vm.setLive(true)
-            }
-            Text(
-                "Turn this off, or swipe the notification away, and the app keeps tracking your data history. " +
-                    "Live speed still shows on the Today screen while the app is open.",
-                color = Muted, fontSize = 12.sp,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-            ToggleRow("Unusual usage alerts", vm.alertsOn) { on ->
-                if (!on) vm.setAlerts(false)
-                else if (Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                ) alertPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else vm.setAlerts(true)
-            }
-            Text(
-                "Notifies you when an app uses at least 3x its usual daily data (and 200 MB or more on mobile). " +
-                    "Needs about a week of saved history. Checked after each background sync.",
-                color = Muted, fontSize = 12.sp,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-            if (vm.alertsOn) {
-                ToggleRow("Also alert on Wi-Fi (1 GB or more)", vm.alertWifi) { vm.updateAlertWifi(it) }
-            }
-            ToggleRow("Week starts on Monday", vm.mondayStart) { vm.setMonday(it) }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Monthly mobile alert level", color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { vm.setCap(vm.capGb - 1) }) { Text("−") }
-                Text(
-                    if (vm.capGb == 0) "Off" else "${vm.capGb} GB",
-                    color = TextMain,
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                )
-                OutlinedButton(onClick = { vm.setCap(vm.capGb + 1) }) { Text("+") }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Billing cycle starts on day", color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { vm.updateCycleDay(vm.cycleDay - 1) }) { Text("−") }
-                Text("${vm.cycleDay}", color = TextMain, modifier = Modifier.padding(horizontal = 10.dp))
-                OutlinedButton(onClick = { vm.updateCycleDay(vm.cycleDay + 1) }) { Text("+") }
-            }
-            Text("Leave at 1 to use normal calendar months.", color = Muted, fontSize = 12.sp)
-        }
-        Panel {
-            Text("Appearance", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            ToggleRow("Pure black background (AMOLED)", vm.amoled) { vm.setAmoled(it) }
-            Spacer(Modifier.height(4.dp))
-            Text("Accent color", color = Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccentNames.forEachIndexed { i, label ->
-                    FilterChip(
-                        selected = vm.accent == i,
-                        onClick = { vm.setAccent(i) },
-                        label = { Text(label) },
-                        leadingIcon = { Box(Modifier.size(10.dp).background(accentColor(i), CircleShape)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Panel2,
-                            selectedLabelColor = TextMain,
-                            containerColor = Panel1,
-                            labelColor = Muted,
-                        ),
-                    )
-                }
-            }
-        }
-        Panel {
-            Text("Backup", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Saves your full history every day at about 3 AM into a folder you choose, and keeps the newest 7 days. " +
-                    "Nothing leaves the phone unless an app you use syncs that folder.",
-                color = Muted, fontSize = 13.sp,
-            )
-            Spacer(Modifier.height(10.dp))
-            if (vm.backupFolder == null) {
-                Button(onClick = { folderLauncher.launch(null) }) { Text("Choose backup folder") }
-            } else {
-                Text("Folder: ${vm.backupFolderName}", color = TextMain, fontSize = 14.sp)
-                Text(
-                    if (vm.backupLastMs == 0L) "No backup yet"
-                    else "Last backup: " + java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a")
-                        .format(java.time.Instant.ofEpochMilli(vm.backupLastMs).atZone(java.time.ZoneId.systemDefault())),
-                    color = Muted, fontSize = 12.sp,
-                )
-                if (vm.backupMsg.isNotEmpty()) {
-                    Text("Problem: ${vm.backupMsg}", color = MobileColor, fontSize = 12.sp)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { folderLauncher.launch(null) }) { Text("Change folder") }
-                    OutlinedButton(onClick = { vm.turnOffAutoBackup() }) { Text("Turn off") }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text("Manual", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = !vm.busy, onClick = { saveLauncher.launch("datatracker-${LocalDate.now()}.json") }) { Text("Back up now") }
-                OutlinedButton(enabled = !vm.busy, onClick = { restoreLauncher.launch(arrayOf("*/*")) }) { Text("Restore") }
-            }
-            vm.notice?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, color = Muted, fontSize = 13.sp)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text("Restore adds missing history and never lowers numbers you already have.", color = Muted, fontSize = 12.sp)
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = { exportLauncher.launch("data-usage-${LocalDate.now()}.csv") }) { Text("Export CSV (for spreadsheets)") }
-        }
-        Panel {
-            Text("Privacy", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Spacer(Modifier.height(6.dp))
-            Text("No internet permission. Your usage history stays on this phone.", color = Muted, fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun LiveBadge() {
+    val pulse = rememberInfiniteTransition(label = "live")
+    val glow by pulse.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "liveGlow",
+    )
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Modifier
+            .clip(CircleShape)
+            .background(WifiColor.copy(alpha = 0.14f))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Box(
+            Modifier
+                .size(8.dp)
+                .graphicsLayer { alpha = glow }
+                .background(WifiColor, CircleShape),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("LIVE", color = WifiColor, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
 }
