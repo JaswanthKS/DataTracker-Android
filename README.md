@@ -28,6 +28,7 @@ Data Tracker is an Android app that records how much Wi-Fi and mobile data your 
 - **Per-app monthly mobile data limits** with a notification at 80% and 100%
 - **Home-screen widget** showing today and this billing cycle
 - **Themes**: pure-black AMOLED background and four accent colors
+- **Modern design**: floating navigation bar, real app icons, usage ring and grouped settings
 
 ## 🔒 Privacy and security
 
