@@ -83,11 +83,11 @@ app/src/main/java/com/datatrackerapp/usage/
 docs/          Privacy policy
 ```
 
-**Stack:** Kotlin · Jetpack Compose (Material 3) · Room · WorkManager · `NetworkStatsManager`. Min SDK 31, target SDK 35.
+**Stack:** Kotlin · Jetpack Compose (Material 3) · Room · WorkManager · `NetworkStatsManager`. Minimum API 31, target API 36.
 
 ## 🗺️ Status
 
-Used daily on a Pixel 7a. A Google Play release is planned.
+The [app build configuration](app/build.gradle.kts) specifies version **1.3.0** (code 6). The [manifest](app/src/main/AndroidManifest.xml) declares no internet permission.
 
 ## 💬 Feedback
 
