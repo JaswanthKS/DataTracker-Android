@@ -14,19 +14,21 @@ Data Tracker: a native Android app (Kotlin, Compose, Material 3) that records ho
 The app's main promise is that data can't leave the phone.
 
 - Never add the `INTERNET` permission, a server, an account, ads, analytics or crash reporting.
-- A library can add the permission by itself. After adding or updating one, build and check that the merged manifest in `app/build/intermediates/merged_manifests/` has no `android.permission.INTERNET`.
+- A library can add the permission by itself. After adding or updating one, check that GitHub Actions still passes.
 - Keep `allowBackup="false"` and the data extraction rules, so Android doesn't copy the history to the cloud.
 - Don't add `QUERY_ALL_PACKAGES`.
 
 ## Testing
 
 ```bash
+./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ./gradlew assembleRelease   # shrunk; unsigned when the key isn't there
 ```
 
-- There are no unit tests or CI yet, so a passing build proves little. For date, hour and byte logic, work through real examples and show the results. Include a day when the clocks change.
-- Keep that logic in plain functions like `spreadOverHours` and `dayHourRange`, so it can be tested.
+- GitHub Actions runs the tests and all builds on every push, and fails if the merged manifest gains the `INTERNET` permission.
+- Put date, hour and byte logic in plain functions like `spreadOverHours` and `dayHourRange`, and add a test. Include a day when the clocks change.
+- `BackupTest` backs up, wipes and restores with the real database. Add any new backed-up column or setting to it.
 - Usage numbers only exist on a real phone with Usage access granted. Say what the owner needs to check there.
 - Docs-only changes need no build.
 

@@ -64,6 +64,9 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     var nudgeSnoozeUntil by mutableLongStateOf(Prefs.nudgeSnoozeUntil(app)); private set
     var busy by mutableStateOf(false); private set
     var notice by mutableStateOf<String?>(null); private set
+    /** A restore brought back limits or alerts, which need Android's notification permission on a new phone. */
+    var askNotifications by mutableStateOf(false); private set
+    fun askedNotifications() { askNotifications = false }
 
     init {
         // If the phone was off at backup time, catch up now.
@@ -82,6 +85,8 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         mondayStart = Prefs.mondayStart(app)
         alertsOn = Prefs.alertsOn(app)
         alertWifi = Prefs.alertWifi(app)
+        amoled = Prefs.amoled(app)
+        accent = Prefs.accent(app)
         backupFolder = Prefs.backupFolder(app)
         backupFolderName = Prefs.backupFolderName(app)
         backupLastMs = Prefs.backupLastMs(app)
@@ -113,7 +118,10 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                     ?: throw IllegalStateException("Couldn't open the file.")
                 val n = input.use { Backup.restore(getApplication(), it) }
                 refreshPrefs()
-                if (n == 0) "Restore done. Everything in that file was already here." else "Restored $n rows."
+                applyTheme(amoled, accent)
+                UsageWidget.refreshAsync(getApplication())
+                askNotifications = alertsOn || Prefs.appLimits(getApplication()).isNotEmpty()
+                if (n == 0) "Restore done. Everything in that file was already here." else "Restored $n rows and your settings."
             } catch (e: Backup.BadBackup) {
                 e.message
             } catch (e: Exception) {

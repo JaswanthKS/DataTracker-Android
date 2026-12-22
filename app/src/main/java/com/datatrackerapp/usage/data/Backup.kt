@@ -21,12 +21,14 @@ import java.util.concurrent.TimeUnit
 /**
  * Full backup of everything the app has saved (daily + hourly rows and settings) as one JSON file.
  * Restore merges: for a row present in both, the larger number wins, so it never loses newer data.
+ * Settings in the file replace the ones here; app limits that aren't in the file are kept.
  * Nothing here uses the network.
  */
 object Backup {
     const val KEEP = 7
     private const val VERSION = 1
     private const val WORK = "auto-backup"
+    private const val MAX_LIMIT = 500 * GB
     private val NAME = Regex("""datatracker-\d{4}-\d{2}-\d{2}\.json""")
 
     class BadBackup(msg: String) : Exception(msg)
@@ -46,6 +48,14 @@ object Backup {
             w.name("capGb").value(Prefs.capGb(ctx).toLong())
             w.name("mondayStart").value(Prefs.mondayStart(ctx))
             w.name("cycleDay").value(Prefs.cycleDay(ctx).toLong())
+            w.name("amoled").value(Prefs.amoled(ctx))
+            w.name("accent").value(Prefs.accent(ctx).toLong())
+            w.name("alerts").value(Prefs.alertsOn(ctx))
+            w.name("alertWifi").value(Prefs.alertWifi(ctx))
+            // app -> monthly mobile data limit in bytes
+            w.name("limits").beginObject()
+            for ((pkg, bytes) in Prefs.appLimits(ctx)) w.name(pkg).value(bytes)
+            w.endObject()
             w.endObject()
             w.name("daily").beginArray()
             for (r in daily) row(w, r.day, r.network, r.pkg, r.rx, r.tx)
@@ -76,6 +86,11 @@ object Backup {
         var cap: Int? = null
         var monday: Boolean? = null
         var cycle: Int? = null
+        var amoled: Boolean? = null
+        var accent: Int? = null
+        var alerts: Boolean? = null
+        var alertWifi: Boolean? = null
+        val limits = HashMap<String, Long>()
         try {
             JsonReader(input.bufferedReader()).use { r ->
                 r.beginObject()
@@ -92,6 +107,19 @@ object Backup {
                                     "capGb" -> cap = r.nextInt()
                                     "mondayStart" -> monday = r.nextBoolean()
                                     "cycleDay" -> cycle = r.nextInt()
+                                    "amoled" -> amoled = r.nextBoolean()
+                                    "accent" -> accent = r.nextInt()
+                                    "alerts" -> alerts = r.nextBoolean()
+                                    "alertWifi" -> alertWifi = r.nextBoolean()
+                                    "limits" -> {
+                                        r.beginObject()
+                                        while (r.hasNext()) {
+                                            val pkg = r.nextName()
+                                            val bytes = r.nextLong()
+                                            if (pkg.isNotEmpty() && pkg.length <= 256 && bytes in 1..MAX_LIMIT) limits[pkg] = bytes
+                                        }
+                                        r.endObject()
+                                    }
                                     else -> r.skipValue()
                                 }
                             }
@@ -139,6 +167,12 @@ object Backup {
         cap?.let { Prefs.setCapGb(ctx, it.coerceIn(0, 500)) }
         monday?.let { Prefs.setMondayStart(ctx, it) }
         cycle?.let { Prefs.setCycleDay(ctx, it.coerceIn(1, 28)) }
+        amoled?.let { Prefs.setAmoled(ctx, it) }
+        accent?.let { Prefs.setAccent(ctx, it.coerceAtLeast(0)) }
+        alerts?.let { Prefs.setAlertsOn(ctx, it) }
+        alertWifi?.let { Prefs.setAlertWifi(ctx, it) }
+        // an unchanged limit is left alone, so a warning already sent this cycle isn't sent again
+        for ((pkg, bytes) in limits) if (Prefs.appLimit(ctx, pkg) != bytes) Prefs.setAppLimit(ctx, pkg, bytes)
         return newD.size + newH.size
     }
 
