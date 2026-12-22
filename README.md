@@ -53,7 +53,7 @@ Read the full [privacy policy](docs/privacy-policy.html) and the [security polic
 1. Android only keeps about 90 days of network statistics, so the app copies them into its own Room database every few hours (WorkManager) and whenever you open it.
 2. Days are only replaced when Android returned data for them, so older saved history is never overwritten with zeros.
 3. Live speed comes from `TrafficStats`; the Live tab diffs per-app snapshots to show each app's current rate.
-4. Backups are a single JSON file (daily and hourly rows plus settings). Restoring merges and never lowers numbers you already have.
+4. Backups are a single JSON file (daily and hourly rows plus settings and app limits). Restoring merges and never lowers numbers you already have. Settings, app limits, alerts and theme come back too.
 
 Android records usage in chunks of roughly two hours, so hourly bars can look uneven. That is an Android limit, not a bug.
 
@@ -64,8 +64,11 @@ Requirements: Android Studio (recent), JDK 17, an Android 12+ device or emulator
 ```bash
 git clone https://github.com/JaswanthKS/DataTracker-Android.git
 cd DataTracker-Android
+./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ```
+
+GitHub Actions runs both on every push, and fails if the app ever gains internet access.
 
 Or open the folder in Android Studio and press **Run**. On first launch, grant *Usage access* when prompted.
 
@@ -87,7 +90,7 @@ docs/          Privacy policy
 
 ## 🗺️ Status
 
-The [app build configuration](app/build.gradle.kts) specifies version **1.3.0** (code 6). The [manifest](app/src/main/AndroidManifest.xml) declares no internet permission.
+The [app build configuration](app/build.gradle.kts) specifies version **1.3.1** (code 7). The [manifest](app/src/main/AndroidManifest.xml) declares no internet permission.
 
 ## 💬 Feedback
 

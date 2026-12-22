@@ -37,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +81,12 @@ fun SettingsScreen(vm: TrackerViewModel) {
     }
     fun needsNotifPermission() = Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    val restoredPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(vm.askNotifications) {
+        if (!vm.askNotifications) return@LaunchedEffect
+        vm.askedNotifications()
+        if (needsNotifPermission()) restoredPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
     @Suppress("DEPRECATION")
     val version = remember {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
@@ -214,7 +221,7 @@ fun SettingsScreen(vm: TrackerViewModel) {
                 saveLauncher.launch("datatracker-${LocalDate.now()}.json")
             }
             RowDivider()
-            SettingAction(Icons.Rounded.Restore, "Restore", "Adds missing history and never lowers numbers you already have", enabled = !vm.busy) {
+            SettingAction(Icons.Rounded.Restore, "Restore", "Adds missing history and your settings. Never lowers numbers you already have", enabled = !vm.busy) {
                 restoreLauncher.launch(arrayOf("*/*"))
             }
             RowDivider()
